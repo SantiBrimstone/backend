@@ -1,20 +1,26 @@
-const jwt = require("jsonwebtoken");
-const User = require("../models/User");
+const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-module.exports = async (req, res, next) => {
+const auth = async (req, res, next) => {
   try {
-    const auth = req.headers.authorization;
-    if (!auth?.startsWith("Bearer ")) return res.status(401).json({ message: "No token" });
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({ message: 'Token no enviado' });
+    }
 
-    const token = auth.split(" ")[1];
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const token = authHeader.split(' ')[1];
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findById(decoded.id).select('-password');
 
-    const user = await User.findById(payload.id);
-    if (!user) return res.status(401).json({ message: "User not found" });
+    if (!user) {
+      return res.status(401).json({ message: 'Usuario no encontrado' });
+    }
 
     req.user = user;
     next();
-  } catch {
-    res.status(401).json({ message: "Invalid token" });
+  } catch (error) {
+    return res.status(401).json({ message: 'Token inválido o expirado' });
   }
 };
+
+module.exports = auth;
