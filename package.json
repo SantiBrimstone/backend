@@ -9,16 +9,24 @@
     "dev": "nodemon src/app.js",
     "seed": "node src/seeds/item.seed.js"
   },
-  "keywords": ["node", "express", "mongodb", "mongoose", "jwt", "cloudinary"],
+  "keywords": [
+    "node",
+    "express",
+    "mongodb",
+    "mongoose",
+    "jwt",
+    "cloudinary"
+  ],
   "author": "SantiBrimstone",
   "license": "MIT",
   "dependencies": {
-    "bcrypt": "^5.1.1",
+    "bcryptjs": "^3.0.3",
     "cloudinary": "^1.41.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "mongodb": "^7.2.0",
     "mongoose": "^8.9.3",
     "multer": "^1.4.5-lts.1",
     "multer-storage-cloudinary": "^4.0.0"
