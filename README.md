@@ -4,38 +4,17 @@ Proyecto backend para practicar NodeJS, Express, MongoDB Atlas, autenticación c
 
 ## Tecnologías utilizadas
 
-- NodeJS
-- Express
-- MongoDB Atlas
-- Mongoose
-- JWT
-- Bcrypt
-- Cloudinary
-- Multer
-- Multer Storage Cloudinary
-- Dotenv
-- Cors
-
-## Requisitos cubiertos
-
-- Mínimo 2 modelos: `User` e `Item`.
-- Relación entre colecciones: cada usuario tiene un array `items` relacionado con la colección `Item`.
-- Roles: `user` y `admin`.
-- Middleware de autenticación con JWT.
-- Middleware de autorización para administradores.
-- Registro de usuarios únicamente con rol `user`.
-- Los administradores pueden cambiar el rol de otros usuarios.
-- Un usuario normal no puede cambiar roles.
-- Un usuario puede eliminar su propia cuenta.
-- Un administrador puede eliminar cualquier usuario.
-- Un usuario normal no puede eliminar cuentas ajenas.
-- Subida de imagen de usuario con Cloudinary.
-- Eliminación de imagen de Cloudinary al eliminar usuario.
-- CRUD completo de usuarios.
-- CRUD completo de items.
-- Semilla para insertar datos en la colección `items`.
-- Se evitan duplicados en el array `items` del usuario usando `$addToSet`.
-- Al añadir nuevos items al usuario no se pisan los anteriores.
+* NodeJS
+* Express
+* MongoDB Atlas
+* Mongoose
+* JWT
+* Bcrypt
+* Cloudinary
+* Multer
+* Multer Storage Cloudinary
+* Dotenv
+* Cors
 
 ## Instalación
 
@@ -45,7 +24,7 @@ npm install
 
 ## Variables de entorno
 
-Crea un archivo `.env` en la raíz del proyecto. Para la corrección puedes subirlo al repositorio si el proyecto es solo académico.
+Crea un archivo `.env` en la raíz del proyecto.
 
 ```env
 PORT=3000
@@ -95,28 +74,66 @@ Para crear el primer administrador:
 
 Después, ese administrador podrá cambiar roles desde la API.
 
+## Credenciales Admin para validación
+
+Una vez creado el administrador en MongoDB Atlas:
+
+```txt
+email: admin@test.com
+password: Admin1234
+```
+
+Para comprobar el acceso:
+
+**POST** `/api/users/login`
+
+```json
+{
+  "email": "admin@test.com",
+  "password": "Admin1234"
+}
+```
+
+> Importante: la contraseña debe estar almacenada en MongoDB utilizando bcrypt. Nunca debe aparecer en texto plano.
+
+## Seguridad
+
+Las contraseñas nunca se almacenan en texto plano.
+
+El modelo `User` implementa un middleware `pre("save")` que realiza automáticamente el hash de la contraseña mediante bcrypt antes de guardar o actualizar el documento.
+
+Esto permite reutilizar la misma lógica tanto durante el registro como en futuras actualizaciones de contraseña.
+
 ## Endpoints de usuarios
 
-### Registrar usuario
+| Método | Endpoint                       | Descripción                | Acceso              |
+| ------ | ------------------------------ | -------------------------- | ------------------- |
+| POST   | `/api/users/register`          | Registrar usuario          | Público             |
+| POST   | `/api/users/login`             | Iniciar sesión             | Público             |
+| GET    | `/api/users`                   | Obtener todos los usuarios | Admin               |
+| GET    | `/api/users/:id`               | Obtener usuario por ID     | Usuario autenticado |
+| PUT    | `/api/users/:id`               | Actualizar usuario         | Propietario o Admin |
+| PATCH  | `/api/users/:id/role`          | Cambiar rol de usuario     | Admin               |
+| PATCH  | `/api/users/:id/items`         | Añadir items al usuario    | Propietario o Admin |
+| DELETE | `/api/users/:id/items/:itemId` | Eliminar item del usuario  | Propietario o Admin |
+| DELETE | `/api/users/:id`               | Eliminar usuario           | Propietario o Admin |
 
-`POST /api/users/register`
+### Registro
+
+**POST** `/api/users/register`
 
 Tipo: `form-data`
 
 Campos:
 
-- `userName`: string
-- `email`: string
-- `password`: string
-- `image`: archivo opcional
-
-El usuario siempre se crea con rol `user`.
+* userName
+* email
+* password
+* image (opcional)
 
 ### Login
 
-`POST /api/users/login`
-
-Body JSON:
+**POST** `/api/users/login`
 
 ```json
 {
@@ -125,151 +142,49 @@ Body JSON:
 }
 ```
 
-Devuelve usuario y token JWT.
-
-### Obtener todos los usuarios
-
-`GET /api/users`
-
-Requiere token y rol `admin`.
-
-Header:
-
-```txt
-Authorization: Bearer TOKEN
-```
-
-### Obtener usuario por ID
-
-`GET /api/users/:id`
-
-Requiere token.
-
 ### Actualizar usuario
 
-`PUT /api/users/:id`
-
-Requiere token.
+**PUT** `/api/users/:id`
 
 Permisos:
 
-- El propio usuario puede actualizarse.
-- Un administrador puede actualizar usuarios.
-- No permite cambiar `role`, `password` ni `items` desde este endpoint.
+* El propio usuario puede actualizarse.
+* Un administrador puede actualizar usuarios.
+* No permite modificar el campo `role`.
+* Sí permite modificar `password`.
 
-Tipo: `form-data` o JSON.
-
-### Cambiar rol de usuario
-
-`PATCH /api/users/:id/role`
-
-Requiere token y rol `admin`.
-
-Body JSON:
-
-```json
-{
-  "role": "admin"
-}
-```
-
-Un administrador no puede cambiarse su propio rol desde este endpoint.
-
-### Añadir items al usuario sin duplicados
-
-`PATCH /api/users/:id/items`
-
-Requiere token.
-
-Permisos:
-
-- El propio usuario puede añadir items a su cuenta.
-- Un administrador puede añadir items a cualquier usuario.
-
-Body JSON con un item:
-
-```json
-{
-  "itemId": "ID_DEL_ITEM"
-}
-```
-
-Body JSON con varios items:
-
-```json
-{
-  "items": ["ID_ITEM_1", "ID_ITEM_2"]
-}
-```
-
-Este endpoint usa `$addToSet`, por lo que no duplica items y conserva los anteriores.
-
-### Eliminar item del usuario
-
-`DELETE /api/users/:id/items/:itemId`
-
-Requiere token.
-
-### Eliminar usuario
-
-`DELETE /api/users/:id`
-
-Requiere token.
-
-Permisos:
-
-- El propio usuario puede eliminar su cuenta.
-- Un administrador puede eliminar cualquier usuario.
-- Un usuario normal no puede eliminar otra cuenta.
-
-Al eliminar el usuario también se elimina su imagen de Cloudinary.
+Si se modifica la contraseña, será hasheada automáticamente mediante el middleware `pre("save")` del modelo `User`.
 
 ## Endpoints de items
 
-### Obtener todos los items
-
-`GET /api/items`
-
-Público.
-
-### Obtener item por ID
-
-`GET /api/items/:id`
-
-Público.
+| Método | Endpoint         | Descripción             | Acceso  |
+| ------ | ---------------- | ----------------------- | ------- |
+| GET    | `/api/items`     | Obtener todos los items | Público |
+| GET    | `/api/items/:id` | Obtener item por ID     | Público |
+| POST   | `/api/items`     | Crear item              | Admin   |
+| PUT    | `/api/items/:id` | Actualizar item         | Admin   |
+| DELETE | `/api/items/:id` | Eliminar item           | Admin   |
 
 ### Crear item
 
-`POST /api/items`
-
-Requiere token y rol `admin`.
+**POST** `/api/items`
 
 Tipo: `form-data`
 
 Campos:
 
-- `name`: string
-- `description`: string
-- `category`: string
-- `price`: number
-- `image`: archivo opcional
-
-### Actualizar item
-
-`PUT /api/items/:id`
-
-Requiere token y rol `admin`.
+* name
+* description
+* category
+* price
+* image (opcional)
 
 ### Eliminar item
 
-`DELETE /api/items/:id`
-
-Requiere token y rol `admin`.
-
 Al eliminar un item:
 
-- Se elimina su imagen de Cloudinary si existe.
-- Se elimina su referencia del array `items` de todos los usuarios.
+* Se elimina su imagen de Cloudinary si existe.
+* Se elimina su referencia del array `items` de todos los usuarios.
 
 ## Pruebas recomendadas en Postman / Insomnia
 
@@ -279,10 +194,11 @@ Al eliminar un item:
 4. Hacer login y copiar token.
 5. Crear items como admin.
 6. Registrar otro usuario normal.
-7. Intentar cambiar rol como usuario normal: debe fallar.
-8. Cambiar rol desde admin: debe funcionar.
-9. Añadir items al usuario varias veces: no deben duplicarse.
-10. Eliminar usuario: debe eliminar también la imagen en Cloudinary.
+7. Intentar cambiar rol como usuario normal.
+8. Cambiar rol desde admin.
+9. Añadir items al usuario varias veces.
+10. Cambiar contraseña de usuario y verificar login.
+11. Eliminar usuario y comprobar eliminación de imagen en Cloudinary.
 
 ## Estructura
 

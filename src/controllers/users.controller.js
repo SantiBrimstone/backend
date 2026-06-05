@@ -18,11 +18,10 @@ const register = async (req, res) => {
       return res.status(409).json({ message: 'El email ya está registrado' });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
     const newUser = await User.create({
       userName,
       email,
-      password: hashedPassword,
+      password,
       role: 'user',
       image: req.file?.path || '',
       imagePublicId: req.file?.filename || '',
@@ -73,31 +72,42 @@ const getUserById = async (req, res) => {
 const updateUser = async (req, res) => {
   try {
     const targetUser = await User.findById(req.params.id);
-    if (!targetUser) return res.status(404).json({ message: 'Usuario no encontrado' });
+
+    if (!targetUser) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
 
     const isOwner = targetUser._id.toString() === req.user._id.toString();
     const admin = req.user.role === 'admin';
+
     if (!isOwner && !admin) {
       return res.status(403).json({ message: 'No puedes modificar otro usuario' });
     }
 
-    const updates = { ...req.body };
-    delete updates.role;
-    delete updates.password;
-    delete updates.items;
+    const { userName, email, password } = req.body;
+
+    if (userName !== undefined) targetUser.userName = userName;
+    if (email !== undefined) targetUser.email = email;
+    if (password !== undefined) targetUser.password = password;
 
     if (req.file) {
       await deleteCloudinaryImage(targetUser.imagePublicId);
-      updates.image = req.file.path;
-      updates.imagePublicId = req.file.filename;
+      targetUser.image = req.file.path;
+      targetUser.imagePublicId = req.file.filename;
     }
 
-    const updatedUser = await User.findByIdAndUpdate(req.params.id, updates, { new: true })
+    await targetUser.save();
+
+    const updatedUser = await User.findById(targetUser._id)
       .select('-password')
       .populate('items');
+
     return res.status(200).json(updatedUser);
   } catch (error) {
-    return res.status(500).json({ message: 'Error actualizando usuario', error: error.message });
+    return res.status(500).json({
+      message: 'Error actualizando usuario',
+      error: error.message,
+    });
   }
 };
 
